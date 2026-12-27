@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package VSIX
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Validate grammars and fixtures
+        run: python3 tests/validate_grammars.py
+
+      - id: package
+        name: Read package version
+        shell: bash
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json version must be a stable X.Y.Z version, got: ${version}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check release tag
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          if [[ "${GITHUB_REF_NAME}" != "v${PACKAGE_VERSION}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${PACKAGE_VERSION}." >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          tag_commit="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          if ! git merge-base --is-ancestor "${tag_commit}" origin/main; then
+            echo "Release tag ${GITHUB_REF_NAME} does not point to a commit on main." >&2
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Package VSIX
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: npx --yes @vscode/vsce@4 package --out "vscode-ezt-${PACKAGE_VERSION}.vsix"
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vscode-ezt-vsix
+          path: vscode-ezt-${{ steps.package.outputs.version }}.vsix
+          if-no-files-found: error
+
+  publish-marketplace:
+    name: Publish to VS Code Marketplace
+    if: ${{ github.ref == format('refs/tags/v{0}', needs.package.outputs.version) }}
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-ezt-vsix
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Publish via OIDC Trusted Publishing
+        env:
+          PACKAGE_VERSION: ${{ needs.package.outputs.version }}
+        run: npx --yes @vscode/vsce@4 publish --oidc -i "vscode-ezt-${PACKAGE_VERSION}.vsix"
+
+  publish-openvsx:
+    name: Publish to Open VSX Registry
+    if: ${{ github.ref == format('refs/tags/v{0}', needs.package.outputs.version) && vars.ENABLE_OPEN_VSX == 'true' }}
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-ezt-vsix
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Publish via OIDC Trusted Publishing
+        env:
+          PACKAGE_VERSION: ${{ needs.package.outputs.version }}
+        run: npx --yes ovsx@1 publish --trusted-publishing -i "vscode-ezt-${PACKAGE_VERSION}.vsix"
+
+  github-release:
+    name: Create GitHub Release
+    if: ${{ github.ref == format('refs/tags/v{0}', needs.package.outputs.version) }}
+    needs:
+      - package
+      - publish-marketplace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-ezt-vsix
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "vscode-ezt-${PACKAGE_VERSION}.vsix" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
