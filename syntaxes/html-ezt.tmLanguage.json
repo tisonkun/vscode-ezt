@@ -1,0 +1,7 @@
+{
+  "scopeName": "text.html.ezt",
+  "patterns": [
+    { "include": "source.ezt" },
+    { "include": "text.html.basic" }
+  ]
+}

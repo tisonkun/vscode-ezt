@@ -1,0 +1,26 @@
+Title: Foundation directory
+Slug: directory
+Status: published
+
+[###
+comment
+]
+
+# Featured project
+
+[format "raw"]
+![[]Project logo]([{ featured[0].logo }])
+[end]
+
+## Leadership
+
+Board chair: [{ ci[boardchair][roster] }]
+
+## Projects
+
+[for projects]
+- [if-any projects.site][[][end][projects.name][end]
+
+## Resources
+
+- [[]Treasurer](https://treasurer.apache.org/)

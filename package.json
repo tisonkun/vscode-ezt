@@ -1,0 +1,59 @@
+{
+  "name": "vscode-ezt",
+  "displayName": "EZT Template Support",
+  "description": "TextMate grammars and Visual Studio Code syntax highlighting for EZT (.ezt) and ASF Pelican EZMD (.ezmd) templates",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.85.0" },
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/tisonkun/vscode-ezt.git" },
+  "homepage": "https://github.com/tisonkun/vscode-ezt#readme",
+  "bugs": { "url": "https://github.com/tisonkun/vscode-ezt/issues" },
+  "categories": ["Programming Languages"],
+  "keywords": ["ezt", "ezmd", "apache", "pelican", "template"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "ezt",
+        "aliases": ["EZT", "ezt"],
+        "extensions": [".ezt.txt"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "html-ezt",
+        "aliases": ["HTML (EZT)", "html-ezt"],
+        "extensions": [".ezt"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "ezmd",
+        "aliases": ["EZT Markdown", "ezmd"],
+        "extensions": [".ezmd"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ezt",
+        "scopeName": "source.ezt",
+        "path": "./syntaxes/ezt.tmLanguage.json"
+      },
+      {
+        "language": "html-ezt",
+        "scopeName": "text.html.ezt",
+        "path": "./syntaxes/html-ezt.tmLanguage.json",
+        "embeddedLanguages": { "source.ezt": "ezt" }
+      },
+      {
+        "language": "ezmd",
+        "scopeName": "text.html.markdown.ezmd",
+        "path": "./syntaxes/ezmd.tmLanguage.json",
+        "embeddedLanguages": { "source.ezt": "ezt" }
+      },
+      {
+        "scopeName": "source.ezt",
+        "path": "./syntaxes/ezt.tmLanguage.json",
+        "injectTo": ["text.html.ezt", "text.html.markdown.ezmd"]
+      }
+    ]
+  }
+}

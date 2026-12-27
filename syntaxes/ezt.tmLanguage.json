@@ -1,0 +1,68 @@
+{
+  "scopeName": "source.ezt",
+  "injectionSelector": "L:text.html.ezt -comment.block.ezt -string.quoted.double.ezt, L:text.html.markdown.ezmd -comment.block.ezt -string.quoted.double.ezt -markup.fenced_code",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#escaped-bracket" },
+    { "include": "#directive" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.block.ezt",
+      "begin": "\\[#",
+      "end": "\\]"
+    },
+    "escaped-bracket": {
+      "name": "constant.character.escape.bracket.ezt",
+      "match": "\\[\\[\\]"
+    },
+    "directive": {
+      "name": "meta.directive.ezt",
+      "contentName": "source.ezt",
+      "begin": "\\[(?=(?:\"(?:[^\\\\\"]|\\\\.)*\"|[A-Za-z_][-\\w.]*)(?: +(?:\"(?:[^\\\\\"]|\\\\.)*\"|[-\\w.]+))*\\])",
+      "end": "\\]",
+      "patterns": [
+        {
+          "match": "\\G(if-index) +([A-Za-z_][-\\w.]*) +(first|last|even|odd)(?=\\])",
+          "captures": {
+            "1": { "name": "keyword.control.ezt" },
+            "2": { "name": "variable.other.ezt" },
+            "3": { "name": "constant.language.index.ezt" }
+          }
+        },
+        {
+          "begin": "\\G(format) +(\")",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.ezt" },
+            "2": { "name": "string.quoted.double.ezt" }
+          },
+          "contentName": "string.quoted.double.ezt",
+          "end": "\"",
+          "endCaptures": { "0": { "name": "string.quoted.double.ezt" } },
+          "patterns": [
+            { "include": "#string-content" },
+            { "match": "\\b(?:raw|html|xml|js|url)\\b", "name": "constant.language.format.ezt" }
+          ]
+        },
+        {
+          "match": "\\G(?:if-any|if-index|is|for|define|format|else|end|include|insertfile)(?= |\\])",
+          "name": "keyword.control.ezt"
+        },
+        {
+          "name": "string.quoted.double.ezt",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "include": "#string-content" }]
+        },
+        { "match": "\\b\\d+\\b", "name": "constant.numeric.ezt" },
+        { "match": "[A-Za-z_][-\\w.]*", "name": "variable.other.ezt" }
+      ]
+    },
+    "string-content": {
+      "patterns": [
+        { "match": "\\\\.", "name": "constant.character.escape.ezt" },
+        { "match": "%(?:%|\\d+)", "name": "constant.other.placeholder.ezt" }
+      ]
+    }
+  }
+}

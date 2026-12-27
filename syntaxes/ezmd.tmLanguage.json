@@ -1,0 +1,23 @@
+{
+  "scopeName": "text.html.markdown.ezmd",
+  "patterns": [
+    { "include": "#asf-metadata" },
+    { "include": "source.ezt" },
+    { "include": "text.html.markdown" }
+  ],
+  "injections": {
+    "L:text.html.markdown.ezmd -comment.block.ezt -string.quoted.double.ezt -markup.fenced_code": {
+      "include": "#asf-metadata"
+    }
+  },
+  "repository": {
+    "asf-metadata": {
+      "match": "(\\[\\{)\\s*([-._:a-zA-Z0-9\\[\\]]+)\\s*(\\}\\])",
+      "captures": {
+        "1": { "name": "punctuation.definition.template-expression.ezmd" },
+        "2": { "name": "variable.other.metadata.ezmd" },
+        "3": { "name": "punctuation.definition.template-expression.ezmd" }
+      }
+    }
+  }
+}

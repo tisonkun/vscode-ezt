@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  [include "header.ezt"]
+  <style>
+    .item[[]data-kind="a"] { font-weight: bold; }
+  </style>
+</head>
+<body>
+  [# comment]
+  [define label]Agenda[end]
+  <h1>[label]</h1>
+  [is state "open"]
+    <p>Voting is open.</p>
+  [else]
+    <p>Voting is closed.</p>
+  [end]
+  <script>
+    const ITEMS = {};
+    [for items]
+      [if-index items first]const firstId = "[items.id]";[end]
+      ITEMS[[]"[items.id]"] = "[format "js,html"][items.title][end]";
+    [end]
+    function titleFor(id) {
+      return ITEMS[[]id];
+    }
+  </script>
+  [for items]
+    <p class="item" data-kind="[items.kind]">[items.title]</p>
+  [end]
+</body>
+</html>
