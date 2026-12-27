@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate grammars and fixtures
+        run: python3 tests/validate_grammars.py
+
+      - name: Verify tag matches package.json version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Package VSIX
+        run: npx --yes @vscode/vsce@4 package --out vscode-ezt.vsix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-ezt-vsix
+          path: vscode-ezt.vsix
+
+  publish-marketplace:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-ezt-vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Publish to Visual Studio Marketplace (OIDC)
+        run: npx --yes @vscode/vsce@4 publish --oidc -i vscode-ezt.vsix
+
+  publish-openvsx:
+    needs: package
+    if: vars.ENABLE_OPEN_VSX == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-ezt-vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Publish to Open VSX Registry (OIDC)
+        run: npx --yes ovsx@1 publish --trusted-publishing -i vscode-ezt.vsix
+
+  github-release:
+    needs:
+      - package
+      - publish-marketplace
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-ezt-vsix
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" vscode-ezt.vsix \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

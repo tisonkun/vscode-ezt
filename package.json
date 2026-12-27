@@ -1,6 +1,7 @@
 {
   "name": "vscode-ezt",
   "displayName": "EZT Template Support",
+  "publisher": "tison",
   "description": "TextMate grammars and Visual Studio Code syntax highlighting for EZT (.ezt) and ASF Pelican EZMD (.ezmd) templates",
   "version": "0.1.0",
   "engines": { "vscode": "^1.85.0" },
